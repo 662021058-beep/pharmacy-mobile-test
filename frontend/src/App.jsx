@@ -10,7 +10,7 @@ import {
   MessageSquare, Send, Bot, ShieldCheck, UserPlus, Trash2, HelpCircle, Bell, Smartphone, Menu
 } from 'lucide-react';
 
-const API_URL = 'http://127.0.0.1:8000/api';
+const API_URL = 'https://lalita-pharmacy-api.onrender.com/api';
 
 // MODERN EYE-COMFORT TEAL PALETTE (ORIGINKIT DESIGN)
 const MONO = {
