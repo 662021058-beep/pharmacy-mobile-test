@@ -2250,12 +2250,7 @@ export default function App() {
                         <p><strong>ข้อมูลจำลอง · คลังกลาง {simulatedBranches} สาขา</strong></p>
                         <p>ยอดเบิก {inventoryRopInputs.lookback_days} วัน · รอของ {inventoryRopInputs.lead_time_days} วัน · สำรอง {inventoryRopInputs.safety_stock} หน่วย</p>
                       </>
-                    ) : (
-                      <>
-                        <p><strong>ข้อมูลจริง</strong> ยอดเบิกในระบบ {inventoryRopInputs.lookback_days} วัน ยังไม่ยืนยันว่าครบ 6 สาขา</p>
-                        <p>ค่าตั้งต้น · รอของ {inventoryRopInputs.lead_time_days} วัน · สำรอง {inventoryRopInputs.safety_stock} หน่วย</p>
-                      </>
-                    )}
+                    ) : null}
                   </div>
                 )}
                 <div style={tableScrollContainerStyle}>
