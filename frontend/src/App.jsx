@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { SIMULATED_INVENTORY } from './inventoryDemo';
+import UserManagement from './components/UserManagement';
 import { 
   Pill, Plus, RefreshCw, Search, ShieldAlert, 
   Warehouse, AlertTriangle, CheckCircle2, LayoutDashboard,
   PackagePlus, UserCheck, ChevronRight, MapPin, Tag,
   X, Edit2, Save, DollarSign, CalendarX, AlertOctagon,
   LogOut, Lock, User, Shield, ShoppingBag, ArrowRight, CheckCircle, BarChart3, PieChart,
-  MessageSquare, Send, Bot, ShieldCheck, UserPlus, Trash2, HelpCircle, Bell, Smartphone, Menu
+  MessageSquare, Send, Bot, ShieldCheck, HelpCircle, Bell, Smartphone, Menu
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://lalita-pharmacy-api.onrender.com/api';
@@ -51,8 +52,8 @@ const ALERTS = {
 };
 
 // STYLES OBJECTS
-const appContainerStyle = { display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden', backgroundColor: MONO.PALE };
-const sidebarStyle = { width: '260px', backgroundColor: '#ffffff', borderRight: `1px solid ${MONO.TINT}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '16px', flexShrink: 0, height: '100%' };
+const appContainerStyle = { display: 'flex', height: '100dvh', width: '100%', overflow: 'hidden', backgroundColor: MONO.PALE, position: 'fixed', inset: 0 };
+const sidebarStyle = { width: '260px', backgroundColor: '#ffffff', borderRight: `1px solid ${MONO.TINT}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '16px', flexShrink: 0, height: '100dvh', position: 'sticky', top: 0, zIndex: 50 };
 const sidebarBrandArea = { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px' };
 const logoIconBox = { width: '38px', height: '38px', backgroundColor: MONO.PRIMARY, borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 const brandTitleStyle = { fontSize: '15px', fontWeight: '700', color: MONO.DARKEST, margin: 0, letterSpacing: '-0.3px' };
@@ -65,13 +66,13 @@ const navBtnStyle = (active) => ({
 const userProfileBox = { display: 'flex', alignItems: 'center', gap: '10px', padding: '12px', backgroundColor: MONO.PALE, borderRadius: '12px', border: `1px solid ${MONO.TINT}` };
 const avatarStyle = { width: '34px', height: '34px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 const btnLogoutStyle = { background: 'none', border: 'none', cursor: 'pointer', padding: '6px', borderRadius: '6px' };
-const mainAreaStyle = { flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', backgroundColor: MONO.LIGHTEST };
+const mainAreaStyle = { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', backgroundColor: MONO.LIGHTEST };
 const topHeaderStyle = { height: '64px', backgroundColor: '#ffffff', borderBottom: `1px solid ${MONO.TINT}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', flexShrink: 0 };
 const pageTitleStyle = { fontSize: '18px', fontWeight: '700', color: MONO.DARKEST, margin: 0 };
 const pageSubtitleStyle = { fontSize: '12px', color: MONO.DARK, margin: '2px 0 0 0' };
 const btnRefresh = { display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', backgroundColor: MONO.PALE, border: `1px solid ${MONO.TINT}`, borderRadius: '8px', color: MONO.DARKEST, fontSize: '12px', fontWeight: '500', cursor: 'pointer' };
-const contentViewportStyle = { flex: 1, padding: '20px', overflowY: 'auto', minHeight: 0 };
-const panelCardStyle = { backgroundColor: '#ffffff', borderRadius: '14px', border: `1px solid ${MONO.TINT}`, display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' };
+const contentViewportStyle = { flex: 1, padding: '20px', overflowY: 'auto', minWidth: 0, minHeight: 0 };
+const panelCardStyle = { backgroundColor: '#ffffff', borderRadius: '14px', border: `1px solid ${MONO.TINT}`, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' };
 const panelHeader = { padding: '14px 18px', borderBottom: `1px solid ${MONO.TINT}`, display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#ffffff' };
 const panelTitle = { fontSize: '15px', fontWeight: '600', color: MONO.DARKEST, margin: 0 };
 const formGroup = { display: 'flex', flexDirection: 'column', gap: '6px' };
@@ -80,7 +81,7 @@ const labelStyle = { fontSize: '12px', fontWeight: '600', color: MONO.DARKEST };
 const inputStyle = { width: '100%', height: '38px', padding: '0 12px', borderRadius: '8px', border: `1px solid ${MONO.TINT}`, fontSize: '13px', outline: 'none' };
 const selectStyle = { width: '100%', height: '38px', padding: '0 10px', borderRadius: '8px', border: `1px solid ${MONO.TINT}`, fontSize: '13px', outline: 'none', backgroundColor: '#ffffff' };
 const btnSubmit = { width: '100%', height: '42px', backgroundColor: MONO.PRIMARY, color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: '600', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' };
-const twoColumnGridStyle = { display: 'grid', gridTemplateColumns: '420px 1fr', gap: '16px', height: '100%', minHeight: 0 };
+const twoColumnGridStyle = { display: 'grid', gridTemplateColumns: '420px minmax(0, 1fr)', gap: '16px', height: '100%', minHeight: 0 };
 const tableScrollContainerStyle = { flex: 1, overflowY: 'auto', padding: '8px' };
 const suggestionDropdownStyle = { position: 'absolute', top: '100%', left: 0, right: 0, backgroundColor: '#ffffff', border: `1px solid ${MONO.TINT}`, borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 30, marginTop: '4px', maxHeight: '180px', overflowY: 'auto' };
 const suggestionItemStyle = { padding: '8px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: `1px solid ${MONO.LIGHTEST}` };
@@ -100,7 +101,7 @@ const statUnit = { fontSize: '12px', fontWeight: '400', color: MONO.DARK };
 const statIcon = (bg, color) => ({ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: bg, color: color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 });
 const lotBadge = { fontSize: '11px', fontWeight: '600', backgroundColor: MONO.TINT, color: MONO.DARKEST, padding: '2px 6px', borderRadius: '4px' };
 const quickQueryBtn = { padding: '10px 12px', backgroundColor: MONO.PALE, border: `1px solid ${MONO.TINT}`, borderRadius: '8px', textAlign: 'left', fontSize: '12px', fontWeight: '500', color: MONO.DARKEST, cursor: 'pointer', transition: 'all 0.2s' };
-const loginOverlayStyle = { minHeight: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: MONO.LIGHTEST, padding: '16px' };
+const loginOverlayStyle = { minHeight: '100dvh', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: MONO.LIGHTEST, padding: '16px' };
 const loginCardStyle = { width: '100%', maxWidth: '400px', backgroundColor: '#ffffff', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 20px rgba(0,0,0,0.06)', border: `1px solid ${MONO.TINT}` };
 const loginLogoBox = { width: '64px', height: '64px', backgroundColor: MONO.PRIMARY, borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' };
 const modalOverlayStyle = { position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.4)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' };
@@ -130,9 +131,16 @@ const stylesDynamic = `
     z-index: 40;
   }
 
-  @media (max-width: 1024px) {
+  .dashboard-scroll-container {
+    height: 100%;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  @media (max-width: 1180px) {
     .grid-responsive-2 {
-      grid-template-columns: 1fr !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      height: auto !important;
     }
     .stats-grid {
       grid-template-columns: repeat(2, 1fr) !important;
@@ -143,24 +151,29 @@ const stylesDynamic = `
     .bottom-tables-grid {
       grid-template-columns: 1fr !important;
     }
-  }
+    .chart-card-box {
+      min-height: 280px !important;
+    }
 
-  @media (max-width: 768px) {
+    .dashboard-scroll-container {
+      height: auto;
+      overflow: visible;
+    }
+
     .responsive-sidebar {
       position: fixed !important;
-      top: 0;
-      left: 0;
-      bottom: 0;
-      z-index: 50;
-      transform: translateX(-100%);
-      transition: transform 0.3s ease-in-out;
+      inset: 0 auto 0 0;
+      width: min(300px, calc(100% - 48px)) !important;
+      padding-top: max(16px, env(safe-area-inset-top)) !important;
+      padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
+      height: 100dvh !important;
     }
-    .mobile-close-btn {
-      display: block !important;
-    }
-    .mobile-menu-btn {
-      display: flex !important;
-    }
+
+    .responsive-sidebar:not(.is-open) { visibility: hidden; }
+    .mobile-close-btn, .mobile-menu-btn { display: inline-flex !important; }
+  }
+
+  @media (max-width: 600px) {
     .stats-grid {
       grid-template-columns: 1fr !important;
     }
@@ -170,10 +183,28 @@ const stylesDynamic = `
     .refresh-btn-text {
       display: none;
     }
+    .content-viewport-container {
+      padding: 12px !important;
+    }
+    .page-title-text {
+      font-size: 15px !important;
+    }
+    .page-subtitle-text {
+      display: none !important;
+    }
+    .top-header-inner {
+      padding-inline: 12px !important;
+    }
+    .chart-card-box {
+      min-height: 260px !important;
+    }
   }
 
   .table-wrapper {
+    max-width: 100%;
     overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
   }
 
   ::-webkit-scrollbar {
@@ -215,6 +246,10 @@ export default function App() {
   });
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isReceiveFormOpen, setIsReceiveFormOpen] = useState(false);
+  const mobileMenuButtonRef = useRef(null);
+  const mobileCloseButtonRef = useRef(null);
+  const pageViewportRef = useRef(null);
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
@@ -385,8 +420,30 @@ export default function App() {
   }, [chatMessages]);
 
   useEffect(() => {
-    document.body.style.overflow = isMobileMenuOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    if (pageViewportRef.current) pageViewportRef.current.scrollTop = 0;
+  }, [activeMenu]);
+
+  const closeMobileMenu = () => {
+    setIsMobileMenuOpen(false);
+    requestAnimationFrame(() => mobileMenuButtonRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    mobileCloseButtonRef.current?.focus();
+    const desktop = window.matchMedia('(min-width: 1181px)');
+    const closeOnDesktop = event => {
+      if (event.matches) setIsMobileMenuOpen(false);
+    };
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') closeMobileMenu();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
   }, [isMobileMenuOpen]);
 
   const handleLogin = async (e) => {
@@ -745,66 +802,35 @@ export default function App() {
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
-    if (!newUserForm.username.trim() || !newUserForm.password.trim() || !newUserForm.name.trim()) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'ข้อมูลไม่ครบถ้วน',
-        text: 'กรุณากรอกข้อมูลสำคัญให้ครบถ้วน',
-        confirmButtonColor: MONO.PRIMARY
-      });
-      return;
+    const username = newUserForm.username.trim();
+    const name = newUserForm.name.trim();
+    const password = newUserForm.password.trim();
+    if (!username || !name || !password) {
+      Swal.fire({ icon: 'warning', title: 'กรอกชื่อ ชื่อผู้ใช้ และรหัสผ่าน', confirmButtonColor: MONO.PRIMARY });
+      return false;
     }
 
-    if (usersList.some(u => u.username === newUserForm.username.trim())) {
-      Swal.fire({
-        icon: 'error',
-        title: 'ชื่อผู้ใช้ซ้ำ',
-        text: 'ชื่อผู้ใช้นี้มีในระบบแล้ว กรุณาใช้ชื่ออื่น',
-        confirmButtonColor: MONO.PRIMARY
-      });
-      return;
+    if (usersList.some(user => user.username === username)) {
+      Swal.fire({ icon: 'warning', title: 'ชื่อผู้ใช้นี้มีอยู่แล้ว', confirmButtonColor: MONO.PRIMARY });
+      return false;
     }
-
-    const nextUserId = generateNextUserId(usersList);
-    const lineId = newUserForm.line_user_id.trim() ? newUserForm.line_user_id.trim() : null;
-
-    const payload = {
-      user_id: nextUserId,
-      username: newUserForm.username.trim(),
-      name: newUserForm.name.trim(),
-      password: newUserForm.password.trim(),
-      password_hash: newUserForm.password.trim(),
-      role: newUserForm.role,
-      line_user_id: lineId
-    };
 
     try {
-      await axios.post(`${API_URL}/users`, payload);
-      Swal.fire({
-        icon: 'success',
-        title: 'บันทึกสำเร็จ!',
-        text: `ลงทะเบียนผู้ใช้งาน "${newUserForm.name}" (ID: ${nextUserId}) เรียบร้อยแล้ว`,
-        confirmButtonColor: MONO.PRIMARY
-      });
-      await fetchUsers();
-      setNewUserForm({ username: '', name: '', password: '', role: 'pharmacist', line_user_id: '' });
-    } catch (err) {
-      const newUserObj = {
-        user_id: nextUserId,
-        username: newUserForm.username.trim(),
-        name: newUserForm.name.trim(),
+      await axios.post(`${API_URL}/users`, {
+        user_id: generateNextUserId(usersList),
+        username,
+        name,
+        password,
         role: newUserForm.role,
-        line_user_id: lineId,
-        created_at: new Date().toISOString().split('T')[0]
-      };
-      setUsersList(prev => [...prev, newUserObj]);
-      Swal.fire({
-        icon: 'success',
-        title: 'บันทึกสำเร็จ (โหมดสาธิต)!',
-        text: `บันทึกผู้ใช้งาน "${newUserForm.name}" (ID: ${nextUserId}) เรียบร้อยแล้ว`,
-        confirmButtonColor: MONO.PRIMARY
+        line_user_id: newUserForm.line_user_id.trim() || null
       });
       setNewUserForm({ username: '', name: '', password: '', role: 'pharmacist', line_user_id: '' });
+      await fetchUsers();
+      Swal.fire({ icon: 'success', title: 'เพิ่มบัญชีแล้ว', timer: 1500, showConfirmButton: false });
+      return true;
+    } catch {
+      Swal.fire({ icon: 'error', title: 'เพิ่มบัญชีไม่สำเร็จ', text: 'ตรวจข้อมูลแล้วลองอีกครั้ง', confirmButtonColor: MONO.PRIMARY });
+      return false;
     }
   };
 
@@ -834,9 +860,8 @@ export default function App() {
           await axios.delete(`${API_URL}/users/${id}`);
           Swal.fire({ icon: 'success', title: 'ลบสำเร็จ', text: 'ลบผู้ใช้งานเรียบร้อยแล้ว', timer: 1500, showConfirmButton: false });
           fetchUsers();
-        } catch (err) {
-          setUsersList(prev => prev.filter(u => (u.user_id || u.id) !== id));
-          Swal.fire({ icon: 'success', title: 'ลบสำเร็จ', text: 'ลบผู้ใช้งานเรียบร้อยแล้ว', timer: 1500, showConfirmButton: false });
+        } catch {
+          Swal.fire({ icon: 'error', title: 'ลบบัญชีไม่สำเร็จ', confirmButtonColor: MONO.PRIMARY });
         }
       }
     });
@@ -1257,20 +1282,19 @@ export default function App() {
   const chartGradColors = [MONO.DEEP, MONO.PRIMARY, MONO.MID, '#38bdf8', '#818cf8', '#a78bfa'];
 
   return (
-    <div style={appContainerStyle}>
+    <div className="pharmacy-shell" style={appContainerStyle}>
       <style>{stylesDynamic}</style>
       
       {/* MOBILE SIDEBAR BACKDROP */}
       {isMobileMenuOpen && (
-        <div className="mobile-backdrop" onClick={() => setIsMobileMenuOpen(false)} />
+        <div className="mobile-backdrop" aria-hidden="true" onClick={closeMobileMenu} />
       )}
 
       {/* SIDEBAR NAVIGATION */}
-      <aside style={{
-        ...sidebarStyle,
-        transform: isMobileMenuOpen ? 'translateX(0)' : undefined
-      }} className="responsive-sidebar">
-        <div>
+      <aside id="pharmacy-sidebar" aria-label="เมนูหลัก" style={sidebarStyle}
+        className={isMobileMenuOpen ? 'responsive-sidebar is-open' : 'responsive-sidebar'}>
+
+        <div style={{ flex: 1, overflowY: 'auto', marginBottom: '12px' }}>
           <div style={sidebarBrandArea}>
             <div style={logoIconBox}><Pill size={22} color="#ffffff" /></div>
             <div>
@@ -1279,8 +1303,10 @@ export default function App() {
                 {isAdmin ? 'System Administrator' : 'Pharmacist Portal'}
               </span>
             </div>
-            <button 
-              onClick={() => setIsMobileMenuOpen(false)}
+            <button type="button"
+              ref={mobileCloseButtonRef}
+              aria-label="ปิดเมนู"
+              onClick={closeMobileMenu}
               className="mobile-close-btn"
               style={{ background: 'none', border: 'none', color: MONO.DARK, cursor: 'pointer', display: 'none', marginLeft: 'auto' }}
             >
@@ -1291,12 +1317,12 @@ export default function App() {
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {!isAdmin ? (
               <>
-                <button onClick={() => { setActiveMenu('dispense'); setIsMobileMenuOpen(false); }} style={navBtnStyle(activeMenu === 'dispense')}>
+                <button onClick={() => { setActiveMenu('dispense'); if (isMobileMenuOpen) closeMobileMenu(); }} style={navBtnStyle(activeMenu === 'dispense')}>
                   <ShoppingBag size={18} />
                   <span>เบิกจ่ายยาหน้าร้าน</span>
                   {activeMenu === 'dispense' && <ChevronRight size={16} style={{ marginLeft: 'auto', opacity: 0.8 }} />}
                 </button>
-                <button onClick={() => { setActiveMenu('chatbot'); setIsMobileMenuOpen(false); }} style={navBtnStyle(activeMenu === 'chatbot')}>
+                <button onClick={() => { setActiveMenu('chatbot'); if (isMobileMenuOpen) closeMobileMenu(); }} style={navBtnStyle(activeMenu === 'chatbot')}>
                   <MessageSquare size={18} />
                   <span>ถามตอบแชทบอท</span>
                   {activeMenu === 'chatbot' && <ChevronRight size={16} style={{ marginLeft: 'auto', opacity: 0.8 }} />}
@@ -1304,25 +1330,25 @@ export default function App() {
               </>
             ) : (
               <>
-                <button onClick={() => { setActiveMenu('dashboard'); setIsMobileMenuOpen(false); }} style={navBtnStyle(activeMenu === 'dashboard')}>
+                <button onClick={() => { setActiveMenu('dashboard'); if (isMobileMenuOpen) closeMobileMenu(); }} style={navBtnStyle(activeMenu === 'dashboard')}>
                   <LayoutDashboard size={18} />
                   <span>แดชบอร์ดภาพรวม</span>
                   {activeMenu === 'dashboard' && <ChevronRight size={16} style={{ marginLeft: 'auto', opacity: 0.8 }} />}
                 </button>
 
-                <button onClick={() => { setActiveMenu('inventory'); setIsMobileMenuOpen(false); }} style={navBtnStyle(activeMenu === 'inventory')}>
+                <button onClick={() => { setActiveMenu('inventory'); if (isMobileMenuOpen) closeMobileMenu(); }} style={navBtnStyle(activeMenu === 'inventory')}>
                   <Warehouse size={18} />
                   <span>จัดการคลังยา</span>
                   {activeMenu === 'inventory' && <ChevronRight size={16} style={{ marginLeft: 'auto', opacity: 0.8 }} />}
                 </button>
 
-                <button onClick={() => { setActiveMenu('chatbot'); setIsMobileMenuOpen(false); }} style={navBtnStyle(activeMenu === 'chatbot')}>
+                <button onClick={() => { setActiveMenu('chatbot'); if (isMobileMenuOpen) closeMobileMenu(); }} style={navBtnStyle(activeMenu === 'chatbot')}>
                   <MessageSquare size={18} />
                   <span>ถามตอบแชทบอท</span>
                   {activeMenu === 'chatbot' && <ChevronRight size={16} style={{ marginLeft: 'auto', opacity: 0.8 }} />}
                 </button>
 
-                <button onClick={() => { setActiveMenu('permissions'); setIsMobileMenuOpen(false); }} style={navBtnStyle(activeMenu === 'permissions')}>
+                <button onClick={() => { setActiveMenu('permissions'); if (isMobileMenuOpen) closeMobileMenu(); }} style={navBtnStyle(activeMenu === 'permissions')}>
                   <ShieldCheck size={18} />
                   <span>กำหนดสิทธิ์ผู้ใช้งาน</span>
                   {activeMenu === 'permissions' && <ChevronRight size={16} style={{ marginLeft: 'auto', opacity: 0.8 }} />}
@@ -1355,10 +1381,14 @@ export default function App() {
       </aside>
 
       {/* MAIN VIEW AREA */}
-      <div style={mainAreaStyle}>
+      <div style={mainAreaStyle} inert={isMobileMenuOpen || undefined}>
         <header className="top-header-inner" style={topHeaderStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-            <button 
+            <button type="button"
+              ref={mobileMenuButtonRef}
+              aria-label="เปิดเมนู"
+              aria-controls="pharmacy-sidebar"
+              aria-expanded={isMobileMenuOpen}
               onClick={() => setIsMobileMenuOpen(true)}
               className="mobile-menu-btn"
               style={{ display: 'none', background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}
@@ -1371,26 +1401,28 @@ export default function App() {
                 {activeMenu === 'inventory' && 'บริหารจัดการคลังยา'}
                 {activeMenu === 'dashboard' && 'แดชบอร์ดภาพรวมคลังยา'}
                 {activeMenu === 'chatbot' && 'ระบบถามตอบแชทบอทสอบถามข้อมูล'}
-                {activeMenu === 'permissions' && 'ระบบกำหนดสิทธิ์และลงทะเบียนผู้ใช้งาน'}
+                {activeMenu === 'permissions' && 'ผู้ใช้งานและสิทธิ์'}
               </h2>
               <p className="page-subtitle-text" style={{ ...pageSubtitleStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {activeMenu === 'dispense' && 'แสดงล็อตยาตามหลัก FEFO อัตโนมัติ'}
-                {activeMenu === 'inventory' && (simulatedBranches ? 'ตัวอย่าง ROP ของคลังกลาง 6 สาขา' : 'รับยาเข้าคลังและตรวจสต็อก')}
+                {activeMenu === 'inventory' && (simulatedBranches
+                  ? 'ตัวอย่าง ROP ของคลังกลาง 6 สาขา'
+                  : 'รับยาเข้าคลังและตรวจสต็อก')}
                 {activeMenu === 'dashboard' && 'สรุปภาพรวมมูลค่า ยาหมดอายุ และกราฟสถิติคลังยา'}
-                {activeMenu === 'chatbot' && 'ถามตอบข้อมูลสต็อก ยาใกล้หมดอายุ บริการรับแจ้งเตือน LINE 8 โมงเช้า และคู่มือระบบ'}
-                {activeMenu === 'permissions' && 'เพิ่มบัญชีผู้ใช้งาน ดึงสิทธิ์จากตาราง users และจัดการ LINE User ID สำหรับแจ้งเตือน'}
+                {activeMenu === 'chatbot' && (isAdmin ? 'ถามตอบข้อมูลคลังยาแบบเต็มรูปแบบ' : 'ถามตอบสิทธิ์เฉพาะเภสัชกรหน้าร้าน (LINE, สรุปยอดส่งคลัง, ยาใกล้หมดอายุ, FEFO, สิทธิ์ผู้ใช้)')}
+                {activeMenu === 'permissions' && 'ดูบัญชี สิทธิ์ และการเชื่อม LINE'}
               </p>
             </div>
           </div>
           
-          <button onClick={() => { fetchProducts(); fetchUsers(); }} disabled={loading} style={{ ...btnRefresh, flexShrink: 0 }}>
+          <button className="pharmacy-refresh-button" onClick={() => { fetchProducts(); fetchUsers(); }} disabled={loading} aria-label="รีเฟรชข้อมูล" style={{ ...btnRefresh, flexShrink: 0 }}>
             <RefreshCw size={15} className={loading ? 'spin' : ''} /> 
             <span className="refresh-btn-text">{loading ? 'กำลังรีเฟรช...' : 'รีเฟรชข้อมูล'}</span>
           </button>
         </header>
 
-        {/* MAIN CONTAINER */}
-        <main style={contentViewportStyle}>
+        {/* MAIN CONTENT VIEWPORT */}
+        <main ref={pageViewportRef} className="content-viewport-container" style={contentViewportStyle}>
 
           {/* 1. DISPENSE VIEW */}
           {activeMenu === 'dispense' && !isAdmin && (
@@ -1651,9 +1683,9 @@ export default function App() {
 
           {/* 2. DASHBOARD VIEW */}
           {activeMenu === 'dashboard' && isAdmin && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', height: '100%', overflowY: 'auto' }}>
+            <div className="dashboard-scroll-container" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               
-              <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
+              <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px', flexShrink: 0 }}>
                 <div style={statCardStyle}>
                   <div>
                     <p style={statLabel}>มูลค่ายาหมดอายุ (สูญเสีย)</p>
@@ -1703,8 +1735,8 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="charts-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px', minHeight: 0 }}>
-                <div style={{ ...panelCardStyle, padding: '16px 18px', overflow: 'hidden' }}>
+              <div className="charts-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px', minHeight: 0, flexShrink: 0 }}>
+                <div className="chart-card-box" style={{ ...panelCardStyle, padding: '16px 18px', height: '280px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
                     <BarChart3 size={18} color={MONO.PRIMARY} />
                     <h3 style={{ ...panelTitle, fontSize: '14px' }}>กราฟสัดส่วนรูปแบบยาในคลัง</h3>
@@ -1729,7 +1761,7 @@ export default function App() {
                               </span>
                             </div>
                             <div style={{ height: '8px', width: '100%', backgroundColor: MONO.LIGHTEST, borderRadius: '4px', overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${percent}%`, backgroundColor: barColor, borderRadius: '4px', transition: 'width 0.5s ease' }} />
+                              <div style={{ height: '100%', width: `${percent}%`, backgroundColor: barColor, borderRadius: '4px' }} />
                             </div>
                           </div>
                         );
@@ -1738,7 +1770,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div style={{ ...panelCardStyle, padding: '16px 18px', overflow: 'hidden' }}>
+                <div className="chart-card-box" style={{ ...panelCardStyle, padding: '16px 18px', height: '280px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
                     <PieChart size={18} color={MONO.DEEP} />
                     <h3 style={{ ...panelTitle, fontSize: '14px' }}>จำนวนยาแยกตามตำแหน่งจัดเก็บ</h3>
@@ -1763,7 +1795,7 @@ export default function App() {
                               </span>
                             </div>
                             <div style={{ height: '8px', width: '100%', backgroundColor: MONO.LIGHTEST, borderRadius: '4px', overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${percent}%`, backgroundColor: barColor, borderRadius: '4px', transition: 'width 0.5s ease' }} />
+                              <div style={{ height: '100%', width: `${percent}%`, backgroundColor: barColor, borderRadius: '4px' }} />
                             </div>
                           </div>
                         );
@@ -1772,7 +1804,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div style={{ ...panelCardStyle, padding: '16px 18px', overflow: 'hidden' }}>
+                <div className="chart-card-box" style={{ ...panelCardStyle, padding: '16px 18px', height: '280px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <AlertOctagon size={18} color={ALERTS.EXPIRED_TEXT} />
@@ -1802,7 +1834,7 @@ export default function App() {
                               </span>
                             </div>
                             <div style={{ height: '8px', width: '100%', backgroundColor: MONO.LIGHTEST, borderRadius: '4px', overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${barWidthPercentage}%`, backgroundColor: ALERTS.EXPIRED_TEXT, borderRadius: '4px', transition: 'width 0.5s ease' }} />
+                              <div style={{ height: '100%', width: `${barWidthPercentage}%`, backgroundColor: ALERTS.EXPIRED_TEXT, borderRadius: '4px' }} />
                             </div>
                           </div>
                         );
@@ -1813,7 +1845,7 @@ export default function App() {
 
               </div>
 
-              <div className="bottom-tables-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '14px', minHeight: 0 }}>
+              <div className="bottom-tables-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '14px', minHeight: 0, flexShrink: 0 }}>
                 <div style={{ ...panelCardStyle, padding: '16px 18px', overflow: 'hidden' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1941,13 +1973,20 @@ export default function App() {
             <div className="grid-responsive-2" style={simulatedBranches ? { ...twoColumnGridStyle, gridTemplateColumns: 'minmax(0, 1fr)' } : twoColumnGridStyle}>
               {/* FORM CARD */}
               {!simulatedBranches && (
-              <div style={{ ...panelCardStyle, position: 'relative' }} ref={dropdownRef}>
-                <div style={panelHeader}>
+              <div className={isReceiveFormOpen ? 'pharmacy-receive-panel is-expanded' : 'pharmacy-receive-panel'} style={{ ...panelCardStyle, position: 'relative' }} ref={dropdownRef}>
+                <div className="pharmacy-receive-heading" style={panelHeader}>
                   <PackagePlus size={18} color={MONO.PRIMARY} />
                   <h3 style={panelTitle}>บันทึกรับสินค้ายาเข้าสต็อก</h3>
                 </div>
+                <button type="button" className="pharmacy-receive-toggle" aria-expanded={isReceiveFormOpen}
+                  aria-controls="pharmacy-receive-form" onClick={() => setIsReceiveFormOpen(open => !open)}>
+                  <PackagePlus size={18} aria-hidden="true" />
+                  รับยาเข้าสต็อก
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
 
                 <form 
+                  id="pharmacy-receive-form"
                   onSubmit={handleSubmit} 
                   style={{ 
                     padding: '18px', 
@@ -2169,17 +2208,18 @@ export default function App() {
 
               {/* TABLE CARD */}
               <div style={panelCardStyle}>
-                <div style={{ ...panelHeader, justifyContent: 'space-between', flexShrink: 0, flexWrap: 'wrap' }}>
+                <div className="pharmacy-inventory-toolbar" style={{ ...panelHeader, justifyContent: 'space-between', flexShrink: 0, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Warehouse size={18} color={MONO.PRIMARY} />
-                    <h3 style={panelTitle}>ตารางสต็อกยา</h3>
+                    <h3 style={panelTitle}>รายการสต็อกยา</h3>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ position: 'relative', width: '220px' }}>
+                  <div className="pharmacy-inventory-search">
+                    <div style={{ position: 'relative' }}>
                       <Search size={15} color={MONO.DARK} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
                       <input 
-                        type="text" 
+                        type="search"
+                        aria-label="ค้นหาในตารางสต็อกยา"
                         placeholder="ค้นหาชื่อ, รหัส..." 
                         value={searchTerm} 
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -2208,14 +2248,42 @@ export default function App() {
                   {loading && !simulatedBranches ? (
                     <div style={{ textAlign: 'center', padding: '48px', color: MONO.DARK }}>กำลังโหลดข้อมูลคลังยา...</div>
                   ) : (
-                    <div className="table-wrapper">
-                      <table className="pharmacy-inventory-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <>
+                    <ul className="pharmacy-mobile-stock" aria-label="รายการสต็อกยา">
+                      {filteredProducts.length === 0 && <li className="pharmacy-empty-table">ไม่พบรายการยา</li>}
+                      {filteredProducts.map(item => {
+                        const quantity = Number(item.total_quantity ?? getProductStockDetails(item).sellableQty);
+                        const atRop = item.reorder_point != null && quantity <= item.reorder_point;
+                        return (
+                          <li key={item.product_id ?? item.id ?? item.product_code}>
+                            <button type="button" className="pharmacy-mobile-product" onClick={() => handleSelectProduct(item)}>
+                              <span>
+                                <small>{item.product_code}</small>
+                                <strong>{item.product_name}</strong>
+                              </span>
+                              <ChevronRight size={17} aria-hidden="true" />
+                            </button>
+                            <dl>
+                              <div><dt>คงเหลือ</dt><dd>{ropNumber.format(quantity)} {item.unit}</dd></div>
+                              <div><dt>จุดสั่งซื้อซ้ำ (ROP)</dt><dd>{item.reorder_point == null ? '—' : `${ropNumber.format(item.reorder_point)} ${item.unit}`}</dd></div>
+                            </dl>
+                            {(quantity === 0 || atRop) && (
+                              <p className={quantity === 0 ? 'pharmacy-stock-flag is-empty' : 'pharmacy-stock-flag'}>
+                                {quantity === 0 ? 'สินค้าหมด' : 'ถึงเกณฑ์ ROP'}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="table-wrapper pharmacy-wide-table pharmacy-stock-desktop" tabIndex={0} role="region" aria-label="ตารางสต็อกยาและ ROP">
+                      <table className="pharmacy-inventory-table" data-simulated={simulatedBranches ? 'true' : undefined} style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                         <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                           <tr style={thRowStyle}>
                             <th style={thStyle}>รหัส / ชื่อยา</th>
-                            <th style={thStyle}>รูปแบบยา</th>
+                            <th className="pharmacy-inventory-type" style={thStyle}>รูปแบบยา</th>
                             {!simulatedBranches && <th style={thStyle}>ล็อตพร้อมเบิก (FEFO)</th>}
-                            <th style={thStyle}>{simulatedBranches ? 'ยอดเบิกจำลองรวม' : 'ยอดเบิกในระบบ'}</th>
+                            <th className="pharmacy-inventory-usage" style={thStyle}>{simulatedBranches ? 'ยอดเบิกจำลองรวม' : 'ยอดเบิกในระบบ'}</th>
                             <th style={thStyle}>เกณฑ์เตือนสต็อกต่ำ (ROP)</th>
                             <th style={thStyle}>{simulatedBranches ? 'คงเหลือคลังกลาง' : 'คงเหลือขายได้'}</th>
                             <th style={thStyle}>สถานะสต็อก</th>
@@ -2247,7 +2315,7 @@ export default function App() {
                                   }}>{item.product_name}</button>
                                 </td>
 
-                                <td style={tdStyle}>{renderTypeBadge(item.product_type)}</td>
+                                <td className="pharmacy-inventory-type" style={tdStyle}>{renderTypeBadge(item.product_type)}</td>
 
                                 {!simulatedBranches && <td style={tdStyle}>
                                   {hasValidLot ? (
@@ -2262,7 +2330,7 @@ export default function App() {
                                   )}
                                 </td>}
 
-                                <td style={tdStyle}>
+                                <td className="pharmacy-inventory-usage" style={tdStyle}>
                                   {evidence ? (
                                     <>
                                       <span>{ropNumber.format(evidence.dispensed)} {item.unit}</span>
@@ -2306,6 +2374,7 @@ export default function App() {
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
                 </div>
               </div>
@@ -2437,154 +2506,14 @@ export default function App() {
 
           {/* 5. PERMISSIONS VIEW */}
           {activeMenu === 'permissions' && isAdmin && (
-            <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: '400px 1fr', gap: '16px', height: '100%', minHeight: 0 }}>
-              
-              <div style={{ ...panelCardStyle, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, overflow: 'hidden' }}>
-                <div style={panelHeader}>
-                  <UserPlus size={18} color={MONO.PRIMARY} />
-                  <h3 style={panelTitle}>เพิ่มผู้ใช้งานระบบและกำหนดสิทธิ์</h3>
-                </div>
-
-                <form onSubmit={handleCreateUser} style={{ padding: '18px', flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={formGroup}>
-                    <div style={labelHeaderStyle}>
-                      <label style={labelStyle}>ชื่อ-นามสกุล</label>
-                    </div>
-                    <input 
-                      type="text" 
-                      placeholder="เช่น เภสัชกร สมชาย" 
-                      value={newUserForm.name} 
-                      onChange={(e) => setNewUserForm(prev => ({ ...prev, name: e.target.value }))} 
-                      required 
-                      style={inputStyle} 
-                    />
-                  </div>
-
-                  <div style={formGroup}>
-                    <div style={labelHeaderStyle}>
-                      <label style={labelStyle}>ชื่อผู้ใช้งาน (Username)</label>
-                    </div>
-                    <input 
-                      type="text" 
-                      placeholder="เช่น pharmacist2" 
-                      value={newUserForm.username} 
-                      onChange={(e) => setNewUserForm(prev => ({ ...prev, username: e.target.value }))} 
-                      required 
-                      style={inputStyle} 
-                    />
-                  </div>
-
-                  <div style={formGroup}>
-                    <div style={labelHeaderStyle}>
-                      <label style={labelStyle}>รหัสผ่าน (Password)</label>
-                    </div>
-                    <input 
-                      type="password" 
-                      placeholder="กำหนดรหัสผ่าน" 
-                      value={newUserForm.password} 
-                      onChange={(e) => setNewUserForm(prev => ({ ...prev, password: e.target.value }))} 
-                      required 
-                      style={inputStyle} 
-                    />
-                  </div>
-
-                  <div style={formGroup}>
-                    <div style={labelHeaderStyle}>
-                      <label style={labelStyle}>สิทธิ์การใช้งาน (Role)</label>
-                    </div>
-                    <select 
-                      value={newUserForm.role} 
-                      onChange={(e) => setNewUserForm(prev => ({ ...prev, role: e.target.value }))} 
-                      style={selectStyle}
-                    >
-                      <option value="pharmacist">pharmacist (เภสัชกรหน้าร้าน)</option>
-                      <option value="admin">admin (ผู้ดูแลระบบ)</option>
-                    </select>
-                  </div>
-
-                  <div style={formGroup}>
-                    <div style={labelHeaderStyle}>
-                      <label style={labelStyle}>LINE User ID สำหรับรับแจ้งเตือน</label>
-                    </div>
-                    <input 
-                      type="text" 
-                      placeholder="เช่น U1234567890abcdef..." 
-                      value={newUserForm.line_user_id} 
-                      onChange={(e) => setNewUserForm(prev => ({ ...prev, line_user_id: e.target.value }))} 
-                      style={inputStyle} 
-                    />
-                  </div>
-
-                  <button type="submit" style={{ ...btnSubmit, marginTop: '8px' }}>
-                    <UserPlus size={18} /> ลงทะเบียนและบันทึกผู้ใช้
-                  </button>
-                </form>
-              </div>
-
-              <div style={{ ...panelCardStyle, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, overflow: 'hidden' }}>
-                <div style={panelHeader}>
-                  <ShieldCheck size={18} color={MONO.PRIMARY} />
-                  <h3 style={panelTitle}>รายชื่อผู้ใช้งานในระบบ ({usersList.length} คน)</h3>
-                </div>
-
-                <div style={{ flex: 1, overflowY: 'auto', padding: '8px', minHeight: 0 }}>
-                  <div className="table-wrapper">
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                      <thead style={{ position: 'sticky', top: 0, backgroundColor: MONO.PALE, zIndex: 2 }}>
-                        <tr style={thRowStyle}>
-                          <th style={thStyle}>ID / ชื่อผู้ใช้</th>
-                          <th style={thStyle}>ชื่อ-นามสกุล</th>
-                          <th style={thStyle}>สิทธิ์ (Role)</th>
-                          <th style={thStyle}>LINE User ID</th>
-                          <th style={thStyle}>จัดการ</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {usersList.map((u) => {
-                          const uId = u.user_id || u.id;
-                          return (
-                            <tr key={uId} style={trStyle}>
-                              <td style={tdStyle}>
-                                <span style={codeBadge}>{uId}</span>
-                                <div style={{ fontWeight: '600', color: MONO.DARKEST, marginTop: '2px' }}>@{u.username}</div>
-                              </td>
-                              <td style={tdStyle}>{u.name}</td>
-                              <td style={tdStyle}>
-                                <span style={{
-                                  fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '10px',
-                                  backgroundColor: u.role === 'admin' ? MONO.DARKEST : ALERTS.INFO_BG,
-                                  color: u.role === 'admin' ? '#ffffff' : ALERTS.INFO_TEXT
-                                }}>
-                                  {u.role ? u.role.toUpperCase() : 'PHARMACIST'}
-                                </span>
-                              </td>
-                              <td style={tdStyle}>
-                                {u.line_user_id ? (
-                                  <span style={{ fontSize: '12px', color: ALERTS.SUCCESS_TEXT, fontWeight: '500' }}>
-                                    {u.line_user_id}
-                                  </span>
-                                ) : (
-                                  <span style={{ fontSize: '12px', color: MONO.SOFT }}>- ยังไม่เชื่อมต่อ -</span>
-                                )}
-                              </td>
-                              <td style={tdStyle}>
-                                <button 
-                                  onClick={() => handleDeleteUser(uId, u.username)}
-                                  style={{ ...btnEditMini, backgroundColor: ALERTS.EXPIRED_BG, color: ALERTS.EXPIRED_TEXT, border: `1px solid ${ALERTS.EXPIRED_BORDER}` }}
-                                >
-                                  <Trash2 size={13} /> ลบ
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-            </div>
+            <UserManagement
+              users={usersList}
+              currentUser={currentUser}
+              form={newUserForm}
+              setForm={setNewUserForm}
+              onCreate={handleCreateUser}
+              onDelete={handleDeleteUser}
+            />
           )}
 
         </main>
