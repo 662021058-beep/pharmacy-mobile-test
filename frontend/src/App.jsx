@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import { SIMULATED_INVENTORY } from './inventoryDemo';
 import { 
   Pill, Plus, RefreshCw, Search, ShieldAlert, 
   Warehouse, AlertTriangle, CheckCircle2, LayoutDashboard,
@@ -10,7 +11,23 @@ import {
   MessageSquare, Send, Bot, ShieldCheck, UserPlus, Trash2, HelpCircle, Bell, Smartphone, Menu
 } from 'lucide-react';
 
-const API_URL = 'https://lalita-pharmacy-api.onrender.com/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://lalita-pharmacy-api.onrender.com/api';
+const showSimulatedInventory = new URLSearchParams(window.location.search).get('data') !== 'real';
+
+const ropNumber = new Intl.NumberFormat('th-TH');
+const ropDecimal = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 });
+
+function getRopEvidence(product) {
+  const inputs = product?.reorder_point_inputs;
+  if (!inputs || product.reorder_point == null) return null;
+  const { lookback_days, average_daily_usage, lead_time_days, safety_stock } = inputs;
+  if (lookback_days <= 0 || ![lookback_days, average_daily_usage, lead_time_days, safety_stock].every(Number.isFinite)) {
+    return null;
+  }
+  // Recover the integer total from the daily average returned by the API.
+  const dispensed = Math.round(average_daily_usage * lookback_days);
+  return { lookback_days, lead_time_days, safety_stock, dispensed, unrounded: (dispensed / lookback_days) * lead_time_days + safety_stock };
+}
 
 // MODERN EYE-COMFORT TEAL PALETTE (ORIGINKIT DESIGN)
 const MONO = {
@@ -82,17 +99,12 @@ const statVal = { fontSize: '20px', fontWeight: '700', color: MONO.DARKEST, marg
 const statUnit = { fontSize: '12px', fontWeight: '400', color: MONO.DARK };
 const statIcon = (bg, color) => ({ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: bg, color: color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 });
 const lotBadge = { fontSize: '11px', fontWeight: '600', backgroundColor: MONO.TINT, color: MONO.DARKEST, padding: '2px 6px', borderRadius: '4px' };
-const stockBadge = (isLow, noLot) => ({
-  display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: '600', padding: '3px 8px', borderRadius: '12px',
-  backgroundColor: noLot ? ALERTS.EXPIRED_BG : (isLow ? ALERTS.WARNING_BG : ALERTS.SUCCESS_BG),
-  color: noLot ? ALERTS.EXPIRED_TEXT : (isLow ? ALERTS.WARNING_TEXT : ALERTS.SUCCESS_TEXT)
-});
 const quickQueryBtn = { padding: '10px 12px', backgroundColor: MONO.PALE, border: `1px solid ${MONO.TINT}`, borderRadius: '8px', textAlign: 'left', fontSize: '12px', fontWeight: '500', color: MONO.DARKEST, cursor: 'pointer', transition: 'all 0.2s' };
 const loginOverlayStyle = { minHeight: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: MONO.LIGHTEST, padding: '16px' };
 const loginCardStyle = { width: '100%', maxWidth: '400px', backgroundColor: '#ffffff', borderRadius: '16px', padding: '32px', boxShadow: '0 4px 20px rgba(0,0,0,0.06)', border: `1px solid ${MONO.TINT}` };
 const loginLogoBox = { width: '64px', height: '64px', backgroundColor: MONO.PRIMARY, borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' };
 const modalOverlayStyle = { position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.4)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' };
-const modalCardStyle = { backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px', width: '100%', maxWidth: '650px', boxShadow: '0 10px 30px rgba(0,0,0,0.15)', border: `1px solid ${MONO.TINT}` };
+const modalCardStyle = { backgroundColor: '#ffffff', borderRadius: '16px', padding: '20px', width: '100%', maxWidth: '650px', maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', boxShadow: '0 10px 30px rgba(0,0,0,0.15)', border: `1px solid ${MONO.TINT}` };
 
 const stylesDynamic = `
   @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap');
@@ -218,8 +230,6 @@ export default function App() {
   const [productLots, setProductLots] = useState([]);
   const [loadingLots, setLoadingLots] = useState(false);
 
-  const [editingMinStockId, setEditingMinStockId] = useState(null);
-  const [tempMinStockMap, setTempMinStockMap] = useState({});
   const [editingLotId, setEditingLotId] = useState(null);
   const [tempLotPrices, setTempLotPrices] = useState({ cost_price: '', selling_price: '' });
 
@@ -864,14 +874,11 @@ export default function App() {
           `• มูลค่ายาหมดอายุ: **฿${totalExpiredCostValue.toLocaleString('th-TH', { minimumFractionDigits: 2 })}**`;
       }
       else if (q.includes('สต็อก') || q.includes('เหลือ') || q.includes('ขาด') || q.includes('คลัง') || q.includes('ต่ำ')) {
-        const lowStockDetails = lowStockItemsList.map(item => `• ${item.product_code} : ${item.product_name} (คงเหลือ ${item.total_quantity ?? item.quantity ?? 0} ${item.unit} / เกณฑ์ ≤ ${item.min_stock ?? 10})`).join('\n');
+        const lowStockDetails = lowStockItemsList.map(item => `• ${item.product_code} ${item.product_name} (เหลือ ${item.total_quantity} ${item.unit} / ROP ${item.reorder_point})`).join('\n');
         
-        botReply = `📦 **สรุปรายการยาสต็อกต่ำกว่าเกณฑ์**\n\n` +
-          `• รายการยาทั้งหมด: **${products.length} รายการ**\n` +
-          `• ยาที่ต่ำกว่าเกณฑ์เตือน: **${lowStockItemsList.length} รายการ**\n\n` +
-          (lowStockItemsList.length > 0 
-            ? `⚠️ **รายชื่อยาที่ต้องสั่งซื้อเพิ่ม:**\n${lowStockDetails}` 
-            : `✅ สต็อกอยู่ในระดับปกติทุกรายการ ไม่มีรายการขาดคลังครับ`);
+        botReply = !ropInputs
+          ? 'ยังไม่มีข้อมูล ROP'
+          : `สต็อกจริงที่เหลือไม่เกิน ROP ${lowStockItemsList.length} รายการ${lowStockDetails ? '\n' + lowStockDetails : ''}`;
       } 
       else if (q.includes('หมดอายุ') || q.includes('exp') || q.includes('ใกล้หมด') || q.includes('เสื่อม')) {
         const expiringDetails = expiringLotsList.slice(0, 5).map(lot => `• ${lot.product_code} : ${lot.product_name} (ล็อต ${lot.lot_number} | EXP: ${formatDate(lot.expiry_date)} | เหลือ ${lot.days_left} วัน)`).join('\n');
@@ -946,8 +953,13 @@ export default function App() {
 
   const handleSelectProduct = async (product) => {
     setSelectedProduct(product);
-    setLoadingLots(true);
     setEditingLotId(null);
+    if (product.reorder_point_inputs?.simulated_branch_usage) {
+      setLoadingLots(false);
+      setProductLots([]);
+      return;
+    }
+    setLoadingLots(true);
     try {
       let lotsList = [];
       const productId = product.product_id || product.id || product.product_code;
@@ -984,6 +996,7 @@ export default function App() {
   };
 
   const handleSaveLotPrices = async (lotId) => {
+    if (selectedProduct?.reorder_point_inputs?.simulated_branch_usage) return;
     try {
       await axios.patch(`${API_URL}/lots/${lotId}`, {
         cost_price: parseFloat(tempLotPrices.cost_price) || 0,
@@ -1032,41 +1045,6 @@ export default function App() {
     setShowSuggestions(false);
   };
 
-  const handleStartEditMinStock = (e, product) => {
-    e.stopPropagation();
-    if (!isAdmin) return;
-    const itemId = product.product_id ?? product.id ?? product.product_code;
-    setEditingMinStockId(itemId);
-    setTempMinStockMap(prev => ({ ...prev, [itemId]: product.min_stock ?? 10 }));
-  };
-
-  const handleMinStockChange = (itemId, value) => {
-    setTempMinStockMap(prev => ({ ...prev, [itemId]: value }));
-  };
-
-  const handleSaveMinStock = async (e, product) => {
-    e.stopPropagation();
-    const itemId = product.product_id ?? product.id ?? product.product_code;
-    const newMinVal = Number(tempMinStockMap[itemId]);
-
-    if (isNaN(newMinVal) || newMinVal < 0) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'ข้อมูลไม่ถูกต้อง',
-        text: 'กรุณากรอกจำนวนเกณฑ์เตือนสต็อกต่ำให้ถูกต้อง',
-        confirmButtonColor: MONO.PRIMARY
-      });
-      return;
-    }
-
-    try {
-      await axios.patch(`${API_URL}/products/${itemId}`, { min_stock: newMinVal });
-    } catch (err) {}
-
-    setProducts(prev => prev.map(p => (p.product_id ?? p.id ?? p.product_code) === itemId ? { ...p, min_stock: newMinVal } : p));
-    setEditingMinStockId(null);
-    Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', text: 'ปรับปรุงเกณฑ์เตือนสต็อกต่ำเรียบร้อยแล้ว', timer: 1500, showConfirmButton: false });
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -1167,7 +1145,13 @@ export default function App() {
   }
 
   const safeProducts = Array.isArray(products) ? products : [];
-  const lowStockItemsList = safeProducts.filter(p => Number(p.total_quantity ?? p.quantity ?? 0) <= Number(p.min_stock ?? 10));
+  const lowStockItemsList = safeProducts.filter(p => p.reorder_point != null && Number(p.total_quantity) <= p.reorder_point);
+  const ropInputs = safeProducts.find(p => p.reorder_point_inputs)?.reorder_point_inputs;
+  const selectedRopEvidence = getRopEvidence(selectedProduct);
+  const inventoryProducts = showSimulatedInventory ? SIMULATED_INVENTORY : safeProducts;
+  const inventoryRopInputs = inventoryProducts.find(p => p.reorder_point_inputs)?.reorder_point_inputs;
+  const simulatedBranches = inventoryRopInputs?.simulated_branches;
+  const selectedBranchUsage = selectedProduct?.reorder_point_inputs?.simulated_branch_usage;
   const lowStockCount = lowStockItemsList.length;
   const totalQuantity = safeProducts.reduce((acc, p) => acc + Number(p.total_quantity ?? p.quantity ?? 0), 0);
   const totalCostValue = safeProducts.reduce((acc, p) => acc + (Number(p.total_quantity ?? p.quantity ?? 0) * Number(p.cost_price ?? 0)), 0);
@@ -1263,7 +1247,7 @@ export default function App() {
   const expiredChartList = Object.values(expiredLotsGrouped).sort((a, b) => b.totalCost - a.totalCost);
   const maxExpiredCost = expiredChartList.length > 0 ? Math.max(...expiredChartList.map(item => item.totalCost)) : 1;
 
-  const filteredProducts = safeProducts.filter(p => {
+  const filteredProducts = inventoryProducts.filter(p => {
     const matchesSearch = p.product_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           p.product_code?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = selectedTypeFilter === 'ALL' || p.product_type === selectedTypeFilter;
@@ -1391,7 +1375,7 @@ export default function App() {
               </h2>
               <p className="page-subtitle-text" style={{ ...pageSubtitleStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {activeMenu === 'dispense' && 'แสดงล็อตยาตามหลัก FEFO อัตโนมัติ'}
-                {activeMenu === 'inventory' && 'รับสินค้าเข้าสต็อก ตรวจสอบรายการยา และล็อตเบิกจ่ายที่พร้อมขาย'}
+                {activeMenu === 'inventory' && (simulatedBranches ? 'ตัวอย่าง ROP ของคลังกลาง 6 สาขา' : 'รับยาเข้าคลังและตรวจสต็อก')}
                 {activeMenu === 'dashboard' && 'สรุปภาพรวมมูลค่า ยาหมดอายุ และกราฟสถิติคลังยา'}
                 {activeMenu === 'chatbot' && 'ถามตอบข้อมูลสต็อก ยาใกล้หมดอายุ บริการรับแจ้งเตือน LINE 8 โมงเช้า และคู่มือระบบ'}
                 {activeMenu === 'permissions' && 'เพิ่มบัญชีผู้ใช้งาน ดึงสิทธิ์จากตาราง users และจัดการ LINE User ID สำหรับแจ้งเตือน'}
@@ -1611,7 +1595,7 @@ export default function App() {
                           const expiringLotNo = nearestValidLot?.lot_number;
                           const expDate = nearestValidLot?.expiry_date || nearestValidLot?.nearest_expiry;
                           const daysLeft = expDate ? getDaysToExpiry(expDate) : null;
-                          const isLow = sellableQty <= Number(item.min_stock ?? 10);
+                          const isLow = item.reorder_point != null && Number(item.total_quantity) <= item.reorder_point;
 
                           return (
                             <tr key={item.product_id || item.id || item.product_code} style={trStyle}>
@@ -1909,7 +1893,7 @@ export default function App() {
                   <div style={{ flex: 1, overflowY: 'auto' }}>
                     {lowStockItemsList.length === 0 ? (
                       <div style={{ textAlign: 'center', padding: '32px 12px', color: ALERTS.SUCCESS_TEXT, fontSize: '13px', fontWeight: '600' }}>
-                        ✅ สต็อกยาอยู่ในระดับปกติทุกรายการ
+                        {ropInputs ? 'ไม่พบรายการที่เหลือไม่เกิน ROP' : 'ยังไม่มีข้อมูล ROP'}
                       </div>
                     ) : (
                       <div className="table-wrapper">
@@ -1919,13 +1903,12 @@ export default function App() {
                               <th style={thStyle}>รหัส / ชื่อยา</th>
                               <th style={thStyle}>ตำแหน่ง</th>
                               <th style={thStyle}>คงเหลือ</th>
-                              <th style={thStyle}>เกณฑ์เตือน</th>
+                              <th style={thStyle}>ROP</th>
                             </tr>
                           </thead>
                           <tbody>
                             {lowStockItemsList.map((item) => {
                               const qty = Number(item.total_quantity ?? 0);
-                              const minStock = Number(item.min_stock ?? 10);
                               return (
                                 <tr key={item.product_id || item.id || item.product_code} style={trStyle}>
                                   <td style={tdStyle}>
@@ -1938,7 +1921,7 @@ export default function App() {
                                       {qty} {item.unit}
                                     </span>
                                   </td>
-                                  <td style={tdStyle}>≤ {minStock} {item.unit}</td>
+                                  <td style={tdStyle}>{ropNumber.format(item.reorder_point)} {item.unit}</td>
                                 </tr>
                               );
                             })}
@@ -1955,8 +1938,9 @@ export default function App() {
 
           {/* 3. INVENTORY VIEW */}
           {activeMenu === 'inventory' && isAdmin && (
-            <div className="grid-responsive-2" style={twoColumnGridStyle}>
+            <div className="grid-responsive-2" style={simulatedBranches ? { ...twoColumnGridStyle, gridTemplateColumns: 'minmax(0, 1fr)' } : twoColumnGridStyle}>
               {/* FORM CARD */}
+              {!simulatedBranches && (
               <div style={{ ...panelCardStyle, position: 'relative' }} ref={dropdownRef}>
                 <div style={panelHeader}>
                   <PackagePlus size={18} color={MONO.PRIMARY} />
@@ -2181,13 +2165,14 @@ export default function App() {
                   </button>
                 </form>
               </div>
+              )}
 
               {/* TABLE CARD */}
               <div style={panelCardStyle}>
-                <div style={{ ...panelHeader, justifyContent: 'space-between', flexShrink: 0 }}>
+                <div style={{ ...panelHeader, justifyContent: 'space-between', flexShrink: 0, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Warehouse size={18} color={MONO.PRIMARY} />
-                    <h3 style={panelTitle}>ตารางสต็อกยา (คลิกเพื่อดูรายละเอียด)</h3>
+                    <h3 style={panelTitle}>ตารางสต็อกยา</h3>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2204,32 +2189,48 @@ export default function App() {
                   </div>
                 </div>
 
+                {inventoryRopInputs && (
+                  <div className="pharmacy-rop-context">
+                    {simulatedBranches ? (
+                      <>
+                        <p><strong>ข้อมูลจำลอง · คลังกลาง {simulatedBranches} สาขา</strong></p>
+                        <p>ยอดเบิก {inventoryRopInputs.lookback_days} วัน · รอของ {inventoryRopInputs.lead_time_days} วัน · สำรอง {inventoryRopInputs.safety_stock} หน่วย</p>
+                      </>
+                    ) : (
+                      <>
+                        <p><strong>ข้อมูลจริง</strong> ยอดเบิกในระบบ {inventoryRopInputs.lookback_days} วัน ยังไม่ยืนยันว่าครบ 6 สาขา</p>
+                        <p>ค่าตั้งต้น · รอของ {inventoryRopInputs.lead_time_days} วัน · สำรอง {inventoryRopInputs.safety_stock} หน่วย</p>
+                      </>
+                    )}
+                  </div>
+                )}
                 <div style={tableScrollContainerStyle}>
-                  {loading ? (
+                  {loading && !simulatedBranches ? (
                     <div style={{ textAlign: 'center', padding: '48px', color: MONO.DARK }}>กำลังโหลดข้อมูลคลังยา...</div>
                   ) : (
                     <div className="table-wrapper">
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                      <table className="pharmacy-inventory-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                         <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                           <tr style={thRowStyle}>
                             <th style={thStyle}>รหัส / ชื่อยา</th>
                             <th style={thStyle}>รูปแบบยา</th>
-                            <th style={thStyle}>ล็อตพร้อมเบิก (FEFO)</th>
-                            <th style={thStyle}>เกณฑ์เตือนสต็อกต่ำ (Min)</th>
-                            <th style={thStyle}>คงเหลือขายได้</th>
+                            {!simulatedBranches && <th style={thStyle}>ล็อตพร้อมเบิก (FEFO)</th>}
+                            <th style={thStyle}>{simulatedBranches ? 'ยอดเบิกจำลองรวม' : 'ยอดเบิกในระบบ'}</th>
+                            <th style={thStyle}>เกณฑ์เตือนสต็อกต่ำ (ROP)</th>
+                            <th style={thStyle}>{simulatedBranches ? 'คงเหลือคลังกลาง' : 'คงเหลือขายได้'}</th>
                             <th style={thStyle}>สถานะสต็อก</th>
                           </tr>
                         </thead>
                         <tbody>
+                          {filteredProducts.length === 0 && (
+                            <tr><td colSpan={simulatedBranches ? 6 : 7} className="pharmacy-empty-table" role="status">ไม่พบรายการยา</td></tr>
+                          )}
                           {filteredProducts.map((item) => {
                             const itemId = item.product_id ?? item.id ?? item.product_code;
-                            const minThreshold = Number(item.min_stock ?? 10);
-                            
-                            const { sellableQty, nearestValidLot } = getProductStockDetails(item);
-                            const isLow = sellableQty <= minThreshold;
-                            const isEditingMin = editingMinStockId !== null && editingMinStockId === itemId;
-
-                            const daysLeft = nearestValidLot ? getDaysToExpiry(nearestValidLot.expiry_date || nearestValidLot.nearest_expiry) : null;
+                            const { sellableQty: lotTotal, nearestValidLot } = getProductStockDetails(item);
+                            const sellableQty = Number(item.total_quantity ?? lotTotal);
+                            const isLow = item.reorder_point != null && sellableQty <= item.reorder_point;
+                            const evidence = getRopEvidence(item);
                             const hasValidLot = Boolean(nearestValidLot);
 
                             return (
@@ -2240,65 +2241,64 @@ export default function App() {
                               >
                                 <td style={tdStyle}>
                                   <span style={codeBadge}>{item.product_code}</span>
-                                  <div style={{ fontWeight: '600', color: MONO.DARKEST, marginTop: '2px' }}>{item.product_name}</div>
+                                  <button type="button" className="pharmacy-product-link" onClick={e => {
+                                    e.stopPropagation();
+                                    handleSelectProduct(item);
+                                  }}>{item.product_name}</button>
                                 </td>
 
                                 <td style={tdStyle}>{renderTypeBadge(item.product_type)}</td>
 
-                                <td style={tdStyle}>
+                                {!simulatedBranches && <td style={tdStyle}>
                                   {hasValidLot ? (
                                     <div>
                                       <span style={fefoBadge}>⭐ {nearestValidLot.lot_number}</span>
-                                      <div style={{ fontSize: '11px', color: daysLeft <= 90 ? ALERTS.WARNING_TEXT : MONO.DEEP, marginTop: '2px' }}>
-                                        EXP: {formatDate(nearestValidLot.expiry_date || nearestValidLot.nearest_expiry)} ({daysLeft} วัน)
+                                      <div style={{ fontSize: '11px', color: MONO.DARK, marginTop: '2px' }}>
+                                        EXP: {formatDate(nearestValidLot.expiry_date || nearestValidLot.nearest_expiry)}
                                       </div>
                                     </div>
                                   ) : (
-                                    <span style={{ fontSize: '12px', color: ALERTS.EXPIRED_TEXT, fontWeight: '600' }}>
-                                      ❌ ไม่มีล็อตพร้อมเบิก
+                                    <span style={{ fontSize: '11px', color: ALERTS.EXPIRED_TEXT, fontWeight: '600' }}>- ไม่มีล็อตเบิกได้ -</span>
+                                  )}
+                                </td>}
+
+                                <td style={tdStyle}>
+                                  {evidence ? (
+                                    <>
+                                      <span>{ropNumber.format(evidence.dispensed)} {item.unit}</span>
+                                      <small className="pharmacy-rop-note">ย้อนหลัง {evidence.lookback_days} วัน</small>
+                                    </>
+                                  ) : '—'}
+                                </td>
+                                <td style={tdStyle}>
+                                  {item.reorder_point == null
+                                    ? 'ยังไม่มีข้อมูล ROP'
+                                    : <strong>{ropNumber.format(item.reorder_point)} {item.unit}</strong>}
+                                  {evidence?.dispensed === 0 && <small className="pharmacy-rop-note">ไม่พบยอดเบิกในช่วงนี้</small>}
+                                </td>
+
+                                <td style={tdStyle}>
+                                  <span style={{ fontWeight: '700', color: isLow || sellableQty === 0 ? ALERTS.WARNING_TEXT : MONO.DARKEST, fontSize: '14px' }}>
+                                    {sellableQty.toLocaleString()} {item.unit}
+                                  </span>
+                                </td>
+
+                                <td style={tdStyle}>
+                                  {sellableQty === 0 ? (
+                                    <span style={{ fontSize: '11px', fontWeight: '600', color: ALERTS.EXPIRED_TEXT, backgroundColor: ALERTS.EXPIRED_BG, padding: '2px 8px', borderRadius: '12px' }}>
+                                      สินค้าหมด
+                                    </span>
+                                  ) : isLow ? (
+                                    <span style={{ fontSize: '11px', fontWeight: '600', color: ALERTS.WARNING_TEXT, backgroundColor: ALERTS.WARNING_BG, padding: '2px 8px', borderRadius: '12px' }}>
+                                      ถึงเกณฑ์ ROP
+                                    </span>
+                                  ) : item.reorder_point == null ? (
+                                    <span style={{ color: MONO.DARK }}>ยังประเมินไม่ได้</span>
+                                  ) : (
+                                    <span style={{ fontSize: '11px', fontWeight: '600', color: ALERTS.SUCCESS_TEXT, backgroundColor: ALERTS.SUCCESS_BG, padding: '2px 8px', borderRadius: '12px' }}>
+                                      สูงกว่า ROP
                                     </span>
                                   )}
-                                </td>
-                                
-                                <td style={tdStyle} onClick={(e) => e.stopPropagation()}>
-                                  {isEditingMin ? (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                      <input 
-                                        type="number" 
-                                        value={tempMinStockMap[itemId] ?? minThreshold} 
-                                        onChange={(e) => handleMinStockChange(itemId, e.target.value)}
-                                        style={{ width: '60px', height: '30px', padding: '0 6px', borderRadius: '4px', border: `1px solid ${MONO.PRIMARY}`, fontSize: '13px' }}
-                                        autoFocus
-                                      />
-                                      <button onClick={(e) => handleSaveMinStock(e, item)} style={btnSaveMini}>
-                                        <Save size={12} />
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                      <span style={{ fontWeight: '500', color: MONO.DARK }}>
-                                        ≤ {minThreshold} {item.unit || 'เม็ด'}
-                                      </span>
-                                      {isAdmin && (
-                                        <button onClick={(e) => handleStartEditMinStock(e, item)} style={btnEditMini}>
-                                          <Edit2 size={12} />
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                </td>
-
-                                <td style={tdStyle}>
-                                  <span style={{ fontSize: '14px', fontWeight: '700', color: isLow || sellableQty === 0 ? ALERTS.WARNING_TEXT : MONO.DARKEST }}>
-                                    {sellableQty.toLocaleString()} {item.unit || 'เม็ด'}
-                                  </span>
-                                </td>
-
-                                <td style={tdStyle}>
-                                  <span style={stockBadge(isLow, !hasValidLot)}>
-                                    {!hasValidLot ? <AlertOctagon size={13} /> : (isLow ? <ShieldAlert size={13} /> : <CheckCircle2 size={13} />)}
-                                    {!hasValidLot ? 'ไม่มีล็อตขาย' : (isLow ? 'สต็อกต่ำ' : 'ปกติ')}
-                                  </span>
                                 </td>
                               </tr>
                             );
@@ -2600,15 +2600,44 @@ export default function App() {
                   {selectedProduct.product_name}
                 </h3>
                 <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: MONO.DARK }}>
-                  รหัส: {selectedProduct.product_code} | หน่วย: {selectedProduct.unit} | ตำแหน่ง: {selectedProduct.location || 'ตู้ A1'}
+                  {selectedProduct.product_code} · {selectedProduct.unit} · {selectedBranchUsage ? 'คลังกลาง' : selectedProduct.location || 'ตู้ A1'}
                 </p>
               </div>
-              <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', color: MONO.DARK }}>
+              <button type="button" onClick={closeModal} aria-label="ปิดรายละเอียดสินค้า" className="pharmacy-icon-button">
                 <X size={20} />
               </button>
             </div>
 
-            {loadingLots ? (
+            {selectedRopEvidence && (
+              <section className="pharmacy-rop-detail" aria-labelledby="rop-detail-title">
+                <div className="pharmacy-rop-detail-heading">
+                  <h4 id="rop-detail-title">{selectedBranchUsage ? 'ROP จำลอง · คลังกลาง 6 สาขา' : 'ที่มาของจุดสั่งซื้อซ้ำ (ROP)'}</h4>
+                  <strong>{ropNumber.format(selectedProduct.reorder_point)} {selectedProduct.unit}</strong>
+                </div>
+                {selectedBranchUsage && (
+                  <dl className="pharmacy-branch-usage" aria-label={`ยอดเบิกจำลองแยกสาขาใน ${selectedRopEvidence.lookback_days} วัน`}>
+                    {selectedBranchUsage.map(({ branch, quantity }) => (
+                      <div key={branch}>
+                        <dt>{branch}</dt>
+                        <dd>{ropNumber.format(quantity)} {selectedProduct.unit}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                <p className="pharmacy-rop-formula">
+                  ({ropNumber.format(selectedRopEvidence.dispensed)} {selectedProduct.unit} ÷ {selectedRopEvidence.lookback_days} วัน) × {selectedRopEvidence.lead_time_days} วัน + {selectedRopEvidence.safety_stock} {selectedProduct.unit}
+                  {Number.isInteger(selectedRopEvidence.unrounded) ? ' = ' : ' ≈ '}{ropDecimal.format(selectedRopEvidence.unrounded)} {selectedProduct.unit}
+                </p>
+                <p className="pharmacy-rop-note">
+                  {selectedRopEvidence.dispensed === 0
+                    ? 'ไม่พบยอดเบิกในช่วงที่คำนวณ ค่า ROP จึงเท่ากับสต็อกสำรองที่ตั้งไว้'
+                    : selectedBranchUsage
+                      ? 'ยอดเบิกรวมจากทั้ง 6 สาขา'
+                      : 'ใช้ยอดเบิกรวมในระบบ แล้วปัดผลขึ้นเป็นจำนวนเต็ม'}
+                </p>
+              </section>
+            )}
+            {!selectedBranchUsage && (loadingLots ? (
               <div style={{ textAlign: 'center', padding: '24px', color: MONO.DARK }}>กำลังดึงข้อมูลล็อต...</div>
             ) : (
               <div style={{ overflowY: 'auto', maxHeight: '400px' }}>
@@ -2681,7 +2710,7 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
-            )}
+            ))}
           </div>
         </div>
       )}
