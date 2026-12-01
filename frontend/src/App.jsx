@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://lalita-pharmacy-api.onrender.com/api';
-const showSimulatedInventory = new URLSearchParams(window.location.search).get('data') !== 'real';
+const showSimulatedInventory = new URLSearchParams(window.location.search).get('data') === 'demo';
 
 const ropNumber = new Intl.NumberFormat('th-TH');
 const ropDecimal = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 });
@@ -303,6 +303,7 @@ export default function App() {
   const [isCustomUnit, setIsCustomUnit] = useState(false);
   const [customUnitName, setCustomUnitName] = useState('');
 
+  const [receivingStock, setReceivingStock] = useState(false);
   const [formData, setFormData] = useState({
     product_code: '',
     product_name: '',
@@ -664,7 +665,7 @@ export default function App() {
       const firstValidLot = allAvailableLots.find(l => {
         const exp = new Date(l.expiry_date || l.nearest_expiry);
         exp.setHours(0, 0, 0, 0);
-        return exp >= today;
+        return exp > today;
       });
 
       if (firstValidLot) {
@@ -717,7 +718,8 @@ export default function App() {
     const qtyToDeduct = Number(dispenseQty);
     const availableQty = Number(currentSelectedLotObj.quantity ?? 0);
 
-    if (isNaN(qtyToDeduct) || qtyToDeduct <= 0) {
+    if (dispenseSubmitting) return;
+    if (!Number.isInteger(qtyToDeduct) || qtyToDeduct <= 0) {
       Swal.fire({
         icon: 'warning',
         title: 'จำนวนไม่ถูกต้อง',
@@ -748,7 +750,8 @@ export default function App() {
         dispensed_by: currentUser.user_id || currentUser.username
       };
 
-      await axios.post(`${API_URL}/dispense`, payload);
+      const { data } = await axios.post(`${API_URL}/dispense`, payload);
+      if (!data.success) throw new Error('บันทึกไม่สำเร็จ');
       const msg = `หักสต็อกยา ${selectedDispenseProduct.product_name} (ล็อต ${currentSelectedLotObj.lot_number}) จำนวน ${qtyToDeduct} ${selectedDispenseProduct.unit} เรียบร้อยแล้ว`;
       setDispenseSuccessMsg(`✅ ${msg}`);
       
@@ -766,21 +769,12 @@ export default function App() {
       setDispenseQty('');
       fetchProducts();
     } catch (err) {
-      const msg = `(โหมดสาธิต) หักสต็อกยา ${selectedDispenseProduct.product_name} จำนวน ${qtyToDeduct} ${selectedDispenseProduct.unit} เรียบร้อย`;
-      setDispenseSuccessMsg(`✅ ${msg}`);
-      
       Swal.fire({
-        icon: 'success',
-        title: 'เบิกจ่ายสำเร็จ!',
-        text: msg,
+        icon: 'error',
+        title: 'เบิกจ่ายไม่สำเร็จ',
+        text: err.response?.data?.message || 'ตรวจข้อมูลล็อตแล้วลองอีกครั้ง',
         confirmButtonColor: MONO.PRIMARY
       });
-
-      setSelectedDispenseProduct(null);
-      setDispenseSearch('');
-      setAvailableDispenseLots([]);
-      setSelectedLotId('');
-      setDispenseQty('');
     } finally {
       setDispenseSubmitting(false);
     }
@@ -994,7 +988,10 @@ export default function App() {
         const data = res.data;
         if (Array.isArray(data)) lotsList = data;
         else if (Array.isArray(data?.data)) lotsList = data.data;
-      } catch (apiErr) {}
+      } catch (apiErr) {
+        if (!Array.isArray(product.lots)) throw apiErr;
+        lotsList = [...product.lots];
+      }
 
       lotsList.sort((a, b) => new Date(a.expiry_date || a.nearest_expiry).getTime() - new Date(b.expiry_date || b.nearest_expiry).getTime());
       setProductLots(lotsList);
@@ -1032,8 +1029,7 @@ export default function App() {
       if (selectedProduct) handleSelectProduct(selectedProduct);
       fetchProducts();
     } catch (err) {
-      Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', text: 'แก้ไขราคาเรียบร้อยแล้ว (โหมดสาธิต)', confirmButtonColor: MONO.PRIMARY });
-      setEditingLotId(null);
+      Swal.fire({ icon: 'error', title: 'แก้ไขราคาไม่สำเร็จ', text: err.response?.data?.message || 'ลองอีกครั้ง', confirmButtonColor: MONO.PRIMARY });
     }
   };
 
@@ -1071,36 +1067,53 @@ export default function App() {
   };
 
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const finalProductType = isCustomType ? customTypeName.trim() : formData.product_type;
-    const finalCategory = isCustomCategory ? customCategoryName.trim() : formData.category;
-    const finalUnit = isCustomUnit ? customUnitName.trim() : formData.unit;
-
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (receivingStock || showSimulatedInventory) return;
     const payload = {
       ...formData,
-      product_type: finalProductType,
-      category: finalCategory,
-      unit: finalUnit
+      expiry_date: String(new FormData(event.currentTarget).get('expiry_date') || ''),
+      product_type: isCustomType ? customTypeName.trim() : formData.product_type,
+      category: isCustomCategory ? customCategoryName.trim() : formData.category,
+      unit: isCustomUnit ? customUnitName.trim() : formData.unit
     };
-
-    try {
-      await axios.post(`${API_URL}/products`, payload);
-      Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ!', text: 'บันทึกข้อมูลการรับยาเข้าสต็อกเรียบร้อยแล้ว', confirmButtonColor: MONO.PRIMARY });
-    } catch (err) {
-      Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ!', text: 'บันทึกการรับยาเข้าสต็อกเรียบร้อย (โหมดสาธิต)', confirmButtonColor: MONO.PRIMARY });
+    const quantity = Number(payload.quantity);
+    if (!payload.product_code.trim() || !payload.product_name.trim() || !payload.lot_number.trim() ||
+        !payload.expiry_date || !Number.isInteger(quantity) || quantity < 1 ||
+        !payload.product_type || !payload.category || !payload.unit) {
+      Swal.fire({ icon: 'warning', title: 'ตรวจข้อมูลรับยา', text: 'กรอกข้อมูลยา ล็อต วันหมดอายุ และจำนวนรับให้ครบ', confirmButtonColor: MONO.PRIMARY });
+      return;
     }
 
-    const updatedProducts = await axios.get(`${API_URL}/products`).catch(() => ({ data: [] }));
-    const dataList = updatedProducts.data?.data || updatedProducts.data || [];
+    setReceivingStock(true);
+    try {
+      const { data } = await axios.post(`${API_URL}/products`, { ...payload, quantity });
+      if (!data.success) throw new Error(data.message || 'บันทึกรับยาไม่สำเร็จ');
 
-    setFormData({
-      product_code: generateNextProductCode(dataList),
-      product_name: '', product_type: 'tablet', unit: 'เม็ด',
-      category: 'ยาสามัญประจำบ้าน', cost_price: '', selling_price: '',
-      location: 'ตู้ A1', lot_number: '', expiry_date: '', quantity: ''
-    });
-    fetchProducts();
+      setFormData({
+        product_code: generateNextProductCode([...products, { product_code: payload.product_code }]),
+        product_name: '', product_type: 'tablet', unit: 'เม็ด',
+        category: 'ยาสามัญประจำบ้าน', cost_price: '', selling_price: '',
+        location: 'ตู้ A1', lot_number: '', expiry_date: '', quantity: ''
+      });
+      setIsCustomType(false);
+      setCustomTypeName('');
+      setIsCustomCategory(false);
+      setCustomCategoryName('');
+      setIsCustomUnit(false);
+      setCustomUnitName('');
+      setIsReceiveFormOpen(false);
+      await fetchProducts();
+      Swal.fire({ icon: 'success', title: 'รับยาเข้าสต็อกแล้ว', text: data.message, confirmButtonColor: MONO.PRIMARY });
+    } catch (error) {
+      Swal.fire({
+        icon: 'error', title: 'บันทึกรับยาไม่สำเร็จ',
+        text: error.response?.data?.message || 'ตรวจข้อมูลแล้วลองอีกครั้ง',
+        confirmButtonColor: MONO.PRIMARY
+      });
+    } finally {
+      setReceivingStock(false);
+    }
   };
 
   if (!currentUser) {
@@ -2174,7 +2187,7 @@ export default function App() {
                       <div style={{ ...labelHeaderStyle, marginBottom: '6px' }}>
                         <label style={labelStyle}>วันหมดอายุ (EXP)</label>
                       </div>
-                      <input type="date" name="expiry_date" value={formData.expiry_date} onChange={handleFormInputChange} required style={inputStyle} />
+                      <input type="date" name="expiry_date" value={formData.expiry_date} onInput={handleFormInputChange} onChange={handleFormInputChange} required style={inputStyle} />
                     </div>
                     <div style={formGroup}>
                       <div style={{ ...labelHeaderStyle, marginBottom: '6px' }}>
@@ -2199,8 +2212,9 @@ export default function App() {
                       marginTop: '16px',
                       cursor: 'pointer'
                     }}
+                    disabled={receivingStock}
                   >
-                    <Plus size={20} /> บันทึกการรับยาเข้าสต็อก
+                    <Plus size={20} /> {receivingStock ? 'กำลังบันทึก…' : 'บันทึกรับยาเข้าสต็อก'}
                   </button>
                 </form>
               </div>
