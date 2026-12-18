@@ -343,7 +343,7 @@ export default function App() {
 
   // CHATBOT STATE
   const [chatMessages, setChatMessages] = useState([
-    { id: 1, sender: 'bot', text: 'สวัสดีครับ ระบบผู้ช่วยจัดการคลังยา LALITA PHARMACY พร้อมให้บริการ สามารถสอบถามข้อมูลสต็อก ยาหมดอายุ การเบิกจ่าย FEFO หรือการรับแจ้งเตือนผ่าน LINE อัตโนมัติทุก 8 โมงเช้าได้เลยครับ', time: '08:00' }
+    { id: 1, sender: 'bot', text: 'สวัสดีครับ ระบบผู้ช่วยจัดการคลังยา พร้อมให้บริการ สามารถสอบถามข้อมูลสต็อก ยาหมดอายุ การเบิกจ่าย FEFO หรือการรับแจ้งเตือนผ่าน LINE อัตโนมัติทุก 8 โมงเช้าได้เลยครับ', time: '08:00' }
   ]);
   const [chatInput, setChatInput] = useState('');
   const chatEndRef = useRef(null);
@@ -1127,7 +1127,7 @@ export default function App() {
               <Pill size={36} color="#ffffff" />
             </div>
             <h2 style={{ fontSize: '24px', fontWeight: '700', color: MONO.DARKEST, margin: '14px 0 0 0', letterSpacing: '-0.3px' }}>
-              LALITA PHARMACY
+              ระบบจัดการคลังยา
             </h2>
             <p style={{ fontSize: '13px', color: MONO.DARK, margin: '6px 0 0 0', fontWeight: '500' }}>
               ระบบบริหารจัดการคลังยาและจ่ายยาหน้าร้าน
@@ -1175,7 +1175,7 @@ export default function App() {
           </form>
           
           <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '11px', color: MONO.SOFT }}>
-            © 2026 LALITA PHARMACY SYSTEM. ALL RIGHTS RESERVED.
+            © 2026 ระบบจัดการคลังยา
           </div>
         </div>
       </div>
@@ -1311,7 +1311,7 @@ export default function App() {
           <div style={sidebarBrandArea}>
             <div style={logoIconBox}><Pill size={22} color="#ffffff" /></div>
             <div>
-              <h1 style={brandTitleStyle}>LALITA PHARMACY</h1>
+              <h1 style={brandTitleStyle}>ระบบจัดการคลังยา</h1>
               <span style={brandSubTitleStyle}>
                 {isAdmin ? 'System Administrator' : 'Pharmacist Portal'}
               </span>

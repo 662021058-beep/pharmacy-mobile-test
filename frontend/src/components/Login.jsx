@@ -44,7 +44,7 @@ export default function Login({ onLoginSuccess }) {
             <Pill size={28} color="#ffffff" />
           </div>
           <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#0f172a', margin: '12px 0 4px 0' }}>
-            LALITA PHARMA
+            ระบบจัดการคลังยา
           </h2>
           <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
             ระบบควบคุมคลังยาและแจ้งเตือนสินค้าใกล้หมดอายุ

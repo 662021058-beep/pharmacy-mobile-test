@@ -113,7 +113,7 @@ async function generateStockReportAndNotify() {
     const todayStr = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
 
     // 🅰️ ข้อความรายงานสำหรับ ผู้ดูแลระบบ (Admin)
-    let adminMsg = `🔔 [Lalita Pharmacy] รายงานสำหรับผู้ดูแลระบบ (Admin)\n📅 วันที่: ${todayStr} (08:00 น.)\n\n`;
+    let adminMsg = `🔔 [ระบบจัดการคลังยา] รายงานสำหรับผู้ดูแลระบบ (Admin)\n📅 วันที่: ${todayStr} (08:00 น.)\n\n`;
 
     adminMsg += `⚠️ 1. ยาสต็อกต่ำกว่าเกณฑ์ (${lowStock.length} รายการ):\n`;
     if (lowStock.length > 0) {
@@ -145,7 +145,7 @@ async function generateStockReportAndNotify() {
     }
 
     // 💊 ข้อความรายงานสำหรับ เภสัชกร (Pharmacist)
-    let pharmMsg = `🔔 [Lalita Pharmacy] รายงานยาล็อตใกล้หมดอายุ (เภสัชกร)\n📅 วันที่: ${todayStr} (08:00 น.)\n\n`;
+    let pharmMsg = `🔔 [ระบบจัดการคลังยา] รายงานยาล็อตใกล้หมดอายุ (เภสัชกร)\n📅 วันที่: ${todayStr} (08:00 น.)\n\n`;
 
     pharmMsg += `⏳ ยาล็อตใกล้หมดอายุภายใน 90 วัน (${expiring.length} ล็อต):\n`;
     if (expiring.length > 0) {
@@ -686,7 +686,7 @@ app.post('/api/chat', async (req, res) => {
     if (q.includes('สิทธิ์') || q.includes('สมัคร') || q.includes('เพิ่มผู้ใช้') || q.includes('role')) {
       return res.status(200).json({
         success: true,
-        reply: '🔒 สิทธิ์การใช้งานระบบ LALITA PHARMACY:\n\n• ผู้ดูแลระบบ (Admin): เข้าถึงได้ทุกหน้าจอ (Dashboard, จัดการคลังยา, กำหนดสิทธิ์ผู้ใช้งาน, แชทบอท)\n• เภสัชกรหน้าร้าน (Pharmacist): เข้าถึงเฉพาะหน้าเบิกจ่ายยาหน้าร้าน และแชทบอท\n\nการเพิ่มหรือแก้ไขสิทธิ์สามารถทำได้โดย Admin ที่เมนู "กำหนดสิทธิ์ผู้ใช้งาน" ครับ'
+        reply: '🔒 สิทธิ์การใช้งานระบบจัดการคลังยา:\n\n• ผู้ดูแลระบบ (Admin): เข้าถึงได้ทุกหน้าจอ (Dashboard, จัดการคลังยา, กำหนดสิทธิ์ผู้ใช้งาน, แชทบอท)\n• เภสัชกรหน้าร้าน (Pharmacist): เข้าถึงเฉพาะหน้าเบิกจ่ายยาหน้าร้าน และแชทบอท\n\nการเพิ่มหรือแก้ไขสิทธิ์สามารถทำได้โดย Admin ที่เมนู "กำหนดสิทธิ์ผู้ใช้งาน" ครับ'
       });
     }
 
@@ -710,7 +710,7 @@ app.post('/api/chat', async (req, res) => {
     // Response ทั่วไป
     return res.status(200).json({
       success: true,
-      reply: `สวัสดีครับคุณ ${userName || ''}! ผมคือ AI Assistant ประจำระบบร้านยา LALITA PHARMACY ครับ\n\nคุณสามารถกดเลือกปุ่ม "คำถามยอดฮิต" ด้านบน หรือพิมพ์คำถามที่ต้องการ เช่น "เช็คยาสต็อกต่ำ", "ล็อตใกล้หมดอายุ", "วิธีผูก LINE" ได้เลยครับ`
+      reply: `สวัสดีครับคุณ ${userName || ''}! ผมคือ AI Assistant ประจำระบบจัดการคลังยา ครับ\n\nคุณสามารถกดเลือกปุ่ม "คำถามยอดฮิต" ด้านบน หรือพิมพ์คำถามที่ต้องการ เช่น "เช็คยาสต็อกต่ำ", "ล็อตใกล้หมดอายุ", "วิธีผูก LINE" ได้เลยครับ`
     });
 
   } catch (error) {
@@ -755,14 +755,14 @@ app.post('/api/line/webhook', async (req, res) => {
           } else {
             await replyLineMessage(
               replyToken, 
-              `❌ ไม่พบบัญชีผู้ใช้ "${targetUsername}" ในระบบ LALITA PHARMACY\nกรุณาตรวจสอบ Username ที่ถูกต้อง หรือติดต่อ Admin ครับ`
+              `❌ ไม่พบบัญชีผู้ใช้ "${targetUsername}" ในระบบจัดการคลังยา\nกรุณาตรวจสอบ Username ที่ถูกต้อง หรือติดต่อ Admin ครับ`
             );
           }
         } else {
           // ตอบกลับคำแนะนำถ้าพิมพ์ข้อความอื่นเข้ามา
           await replyLineMessage(
             replyToken,
-            `📌 LINE User ID ของคุณคือ:\n${lineUserId}\n\n💡 พิมพ์ "ลงทะเบียน <Username>" เพื่อผูกบัญชีเข้ากับระบบแจ้งเตือนร้านยา LALITA PHARMACY ครับ`
+            `📌 LINE User ID ของคุณคือ:\n${lineUserId}\n\n💡 พิมพ์ "ลงทะเบียน <Username>" เพื่อผูกบัญชีเข้ากับระบบแจ้งเตือนคลังยา ครับ`
           );
         }
       }
